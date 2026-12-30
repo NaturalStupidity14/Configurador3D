@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurador de Coches 3D</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #0a0a0a;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        canvas { display: block; }
+
+        /* ── Loading Screen ── */
+        #loading-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: opacity 0.5s;
+        }
+
+        #loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loader {
+            width: 60px;
+            height: 60px;
+            border: 3px solid rgba(74,158,255,0.2);
+            border-top-color: #4a9eff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        #loading-text {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #888;
+        }
+
+        #loading-progress {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #4a9eff;
+        }
+
+        /* ── Panel de Control ── */
+        #control-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 320px;
+            background: rgba(15, 15, 25, 0.92);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 10;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        #control-panel.visible {
+            opacity: 1;
+        }
+
+        #control-panel h2 {
+            font-size: 20px;
+            margin-bottom: 4px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff, #aaa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #control-panel .subtitle {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .section {
+            margin-bottom: 22px;
+        }
+
+        .section-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #888;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        /* ── Colores ── */
+        .color-options {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .color-swatch {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .color-swatch:hover {
+            transform: scale(1.15);
+        }
+
+        .color-swatch.active {
+            border-color: #fff;
+            box-shadow: 0 0 12px rgba(255,255,255,0.3);
+        }
+
+        /* ── Acabado ── */
+        .finish-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+        }
+
+        .finish-option {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 10px 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 11px;
+            color: #aaa;
+        }
+
+        .finish-option:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .finish-option.active {
+            border-color: #4a9eff;
+            background: rgba(74,158,255,0.1);
+            color: #fff;
+        }
+
+        .finish-option .finish-icon {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        /* ── Sliders ── */
+        .slider-group {
+            margin-bottom: 12px;
+        }
+
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 6px;
+        }
+
+        .slider-group input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255,255,255,0.1);
+            outline: none;
+        }
+
+        .slider-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #4a9eff;
+            cursor: pointer;
+        }
+
+        /* ── Info ── */
+        .info-bar {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15,15,25,0.85);
+            backdrop-filter: blur(20px);
+            padding: 12px 28px;
+            border-radius: 30px;
+            font-size: 13px;
+            color: #888;
+            border: 1px solid rgba(255,255,255,0.06);
+            z-index: 10;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .info-bar.visible {
+            opacity: 1;
+        }
+
+        .info-bar span { color: #fff; font-weight: 600; }
+
+        /* ── Precio ── */
+        .price-tag {
+            background: linear-gradient(135deg, #4a9eff22, #a855f722);
+            border: 1px solid rgba(74,158,255,0.3);
+            border-radius: 12px;
+            padding: 14px;
+            text-align: center;
+            margin-top: 16px;
+        }
+
+        .price-tag .label {
+            font-size: 11px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .price-tag .price {
+            font-size: 28px;
+            font-weight: 700;
+            color: #fff;
+            margin-top: 4px;
+        }
+
+        /* ── Botón rotación ── */
+        .toggle-rotate {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.05);
+            color: #ccc;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s;
+            margin-top: 8px;
+        }
+
+        .toggle-rotate:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .toggle-rotate.active {
+            background: rgba(74,158,255,0.15);
+            border-color: #4a9eff;
+            color: #4a9eff;
+        }
+
+        /* Stats */
+        .stats {
+            font-size: 10px;
+            color: #555;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* ── Selector de Coche ── */
+        .car-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .car-option {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 12px 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 11px;
+            color: #aaa;
+        }
+
+        .car-option:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .car-option.active {
+            border-color: #4a9eff;
+            background: rgba(74,158,255,0.1);
+            color: #fff;
+        }
+
+        .car-option .car-icon {
+            font-size: 28px;
+            margin-bottom: 6px;
+        }
+
+        /* ── Selector RGB ── */
+        .rgb-selector {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .color-preview {
+            width: 100%;
+            height: 40px;
+            border-radius: 8px;
+            background: #e8e8e8;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .rgb-sliders .slider-group {
+            margin-bottom: 8px;
+        }
+
+        .rgb-slider {
+            width: 100%;
+        }
+
+        .rgb-slider[data-channel="r"]::-webkit-slider-thumb {
+            background: #ff4444;
+        }
+
+        .rgb-slider[data-channel="g"]::-webkit-slider-thumb {
+            background: #44ff44;
+        }
+
+        .rgb-slider[data-channel="b"]::-webkit-slider-thumb {
+            background: #4444ff;
+        }
+
+        .hex-input {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hex-input label {
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        .hex-input input {
+            flex: 1;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 6px;
+            padding: 8px;
+            color: #fff;
+            font-family: monospace;
+            font-size: 14px;
+        }
+
+        /* Scrollbar */
+        #control-panel::-webkit-scrollbar { width: 4px; }
+        #control-panel::-webkit-scrollbar-track { background: transparent; }
+        #control-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+<div id="loading-screen">
+    <div class="loader"></div>
+    <div id="loading-text">Cargando modelo...</div>
+    <div id="loading-progress"></div>
+</div>
+
+<div id="canvas-container"></div>
+
+<div id="control-panel">
+    <h2>Configurador 3D</h2>
+    <div class="subtitle" id="car-subtitle">Selecciona un coche</div>
+
+    <!-- Selector de Coche -->
+    <div class="section">
+        <div class="section-title">🚗 Seleccionar Coche</div>
+        <div class="car-selector">
+            <div class="car-option active" data-car="koenigsegg" data-file="Koenigsegg.obj" data-name="Koenigsegg" data-price="2500000">
+                <div class="car-icon">🏁</div>
+                Koenigsegg
+            </div>
+            <div class="car-option" data-car="testarossa" data-file="Testarossa.obj" data-name="Testarossa" data-price="150000">
+                <div class="car-icon">🏎️</div>
+                Testarossa
+            </div>
+        </div>
+    </div>
+
+    <!-- Color RGB -->
+    <div class="section">
+        <div class="section-title">🎨 Color de Carrocería</div>
+        <div class="rgb-selector">
+            <div class="color-preview" id="color-preview"></div>
+            <div class="rgb-sliders">
+                <div class="slider-group">
+                    <label>R (Rojo) <span id="r-val">232</span></label>
+                    <input type="range" id="r-slider" min="0" max="255" step="1" value="232" class="rgb-slider" data-channel="r">
+                </div>
+                <div class="slider-group">
+                    <label>G (Verde) <span id="g-val">232</span></label>
+                    <input type="range" id="g-slider" min="0" max="255" step="1" value="232" class="rgb-slider" data-channel="g">
+                </div>
+                <div class="slider-group">
+                    <label>B (Azul) <span id="b-val">232</span></label>
+                    <input type="range" id="b-slider" min="0" max="255" step="1" value="232" class="rgb-slider" data-channel="b">
+                </div>
+            </div>
+            <div class="hex-input">
+                <label>Hex:</label>
+                <input type="text" id="hex-input" value="#e8e8e8" maxlength="7">
+            </div>
+        </div>
+    </div>
+
+    <!-- Acabado -->
+    <div class="section">
+        <div class="section-title">✨ Acabado</div>
+        <div class="finish-options" id="finish-options">
+            <div class="finish-option active" data-finish="glossy">
+                <div class="finish-icon">🔆</div>
+                Brillante
+            </div>
+            <div class="finish-option" data-finish="matte">
+                <div class="finish-icon">🌑</div>
+                Mate
+            </div>
+            <div class="finish-option" data-finish="metallic">
+                <div class="finish-icon">💎</div>
+                Metálico
+            </div>
+        </div>
+    </div>
+
+    <!-- Iluminación -->
+    <div class="section">
+        <div class="section-title">💡 Iluminación</div>
+        <div class="slider-group">
+            <label>Intensidad <span id="light-val">1.0</span></label>
+            <input type="range" id="light-slider" min="0" max="3" step="0.1" value="1">
+        </div>
+        <div class="slider-group">
+            <label>Rotación del sol <span id="sun-val">45°</span></label>
+            <input type="range" id="sun-slider" min="0" max="360" step="1" value="45">
+        </div>
+    </div>
+
+    <!-- Auto-rotación -->
+    <button class="toggle-rotate active" id="toggle-rotate">
+        🔄 Auto-rotación: ON
+    </button>
+
+    <!-- Precio -->
+    <div class="price-tag">
+        <div class="label">Precio Estimado</div>
+        <div class="price" id="price-display">$45,000</div>
+    </div>
+
+    <div class="stats" id="stats"></div>
+</div>
+
+<div class="info-bar">
+    <span>Arrastra</span> para rotar · <span>Scroll</span> para zoom · <span>Click derecho</span> para mover
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+<script>
+
+// ──────────────────────────────────────
+// ESCENA, CÁMARA, RENDERER
+// ──────────────────────────────────────
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(8, 4, 8);
+camera.lookAt(0, 1, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+container.appendChild(renderer.domElement);
+
+// ──────────────────────────────────────
+// FONDO DEGRADADO
+// ──────────────────────────────────────
+const bgCanvas = document.createElement('canvas');
+bgCanvas.width = 512;
+bgCanvas.height = 512;
+const bgCtx = bgCanvas.getContext('2d');
+const bgGrad = bgCtx.createRadialGradient(256, 256, 0, 256, 256, 300);
+bgGrad.addColorStop(0, '#1a1a2e');
+bgGrad.addColorStop(0.5, '#0f0f1a');
+bgGrad.addColorStop(1, '#050510');
+bgCtx.fillStyle = bgGrad;
+bgCtx.fillRect(0, 0, 512, 512);
+const bgTexture = new THREE.CanvasTexture(bgCanvas);
+scene.background = bgTexture;
+
+// ──────────────────────────────────────
+// ILUMINACIÓN
+// ──────────────────────────────────────
+const ambientLight = new THREE.AmbientLight(0x404060, 0.5);
+scene.add(ambientLight);
+
+const mainLight = new THREE.DirectionalLight(0xffffff, 1.5);
+mainLight.position.set(5, 8, 5);
+mainLight.castShadow = true;
+mainLight.shadow.mapSize.width = 2048;
+mainLight.shadow.mapSize.height = 2048;
+mainLight.shadow.camera.near = 0.5;
+mainLight.shadow.camera.far = 50;
+mainLight.shadow.camera.left = -15;
+mainLight.shadow.camera.right = 15;
+mainLight.shadow.camera.top = 15;
+mainLight.shadow.camera.bottom = -15;
+scene.add(mainLight);
+
+const fillLight = new THREE.DirectionalLight(0x8888ff, 0.4);
+fillLight.position.set(-5, 3, -5);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xff8844, 0.3);
+rimLight.position.set(0, 1, -8);
+scene.add(rimLight);
+
+const hemLight = new THREE.HemisphereLight(0x606080, 0x202040, 0.6);
+scene.add(hemLight);
+
+// ──────────────────────────────────────
+// SUELO / PLATAFORMA
+// ──────────────────────────────────────
+const floorGeom = new THREE.CircleGeometry(20, 64);
+const floorMat = new THREE.MeshStandardMaterial({
+    color: 0x111118,
+    roughness: 0.2,
+    metalness: 0.1
+});
+const floor = new THREE.Mesh(floorGeom, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.01;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Plataforma circular
+const platformGeom = new THREE.CylinderGeometry(5, 5.1, 0.08, 64);
+const platformMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1a25,
+    roughness: 0.15,
+    metalness: 0.3
+});
+const platform = new THREE.Mesh(platformGeom, platformMat);
+platform.position.y = 0.02;
+platform.receiveShadow = true;
+scene.add(platform);
+
+// Anillo decorativo
+const ringGeom = new THREE.TorusGeometry(5.05, 0.02, 8, 128);
+const ringMat = new THREE.MeshStandardMaterial({ color: 0x4a9eff, emissive: 0x2050aa, roughness: 0.2 });
+const ring = new THREE.Mesh(ringGeom, ringMat);
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.06;
+scene.add(ring);
+
+// ──────────────────────────────────────
+// GRUPO DEL COCHE
+// ──────────────────────────────────────
+const carGroup = new THREE.Group();
+carGroup.position.set(0, 0, 0); // Centrado en la escena
+scene.add(carGroup);
+
+// Materiales del carrocería (para cambiar color)
+const bodyMaterials = {
+    glossy: new THREE.MeshPhysicalMaterial({
+        color: 0xe8e8e8, roughness: 0.15, metalness: 0.1,
+        clearcoat: 1.0, clearcoatRoughness: 0.05, reflectivity: 1.0
+    }),
+    matte: new THREE.MeshPhysicalMaterial({
+        color: 0xe8e8e8, roughness: 0.85, metalness: 0.0,
+        clearcoat: 0.0, reflectivity: 0.2
+    }),
+    metallic: new THREE.MeshPhysicalMaterial({
+        color: 0xe8e8e8, roughness: 0.3, metalness: 0.9,
+        clearcoat: 0.5, clearcoatRoughness: 0.1, reflectivity: 0.8
+    })
+};
+
+let currentFinish = 'glossy';
+let currentColor = new THREE.Color(0xe8e8e8);
+
+// Materiales para otras partes
+const interiorMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1a1a, roughness: 0.9, metalness: 0.1
+});
+
+const undercarriageMat = new THREE.MeshStandardMaterial({
+    color: 0x0a0a0a, roughness: 0.95, metalness: 0.2
+});
+
+// Color_M02: faros, ventanas, cromados - material visible
+const colorM02Mat = new THREE.MeshPhysicalMaterial({
+    color: 0x222222, 
+    roughness: 0.2, 
+    metalness: 0.5,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.1
+});
+
+// Nuevo: material para cristales/ventanas
+const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x88ccff,
+    roughness: 0.0,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.3,
+    transmission: 0.9,
+    clearcoat: 1.0
+});
+
+// Nuevo: material para espejos
+const mirrorMat = new THREE.MeshStandardMaterial({
+    color: 0xcccccc,
+    roughness: 0.0,
+    metalness: 1.0
+});
+
+// Nuevo: material para neumáticos/partes oscuras
+const tireMat = new THREE.MeshStandardMaterial({
+    color: 0x111111,
+    roughness: 0.95,
+    metalness: 0.0
+});
+
+// Nuevo: material para luces
+const lightMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0xffffcc,
+    emissiveIntensity: 0.5,
+    roughness: 0.1,
+    metalness: 0.3
+});
+
+// Nuevo: material para fibra de carbono (Koenigsegg)
+const carbonMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1a1a1a,
+    roughness: 0.3,
+    metalness: 0.8,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.1
+});
+
+// Almacenar referencias a los meshes del modelo
+let carMeshes = [];
+let bodyMeshes = [];
+let currentCarModel = null;
+
+// ──────────────────────────────────────
+// CARGAR MODELO OBJ
+// ──────────────────────────────────────
+const loadingScreen = document.getElementById('loading-screen');
+const loadingProgress = document.getElementById('loading-progress');
+const controlPanel = document.getElementById('control-panel');
+const infoBar = document.querySelector('.info-bar');
+const carSubtitle = document.getElementById('car-subtitle');
+const priceDisplay = document.getElementById('price-display');
+
+// Configuración de coches
+const carConfigs = {
+    koenigsegg: {
+        file: 'Koenigsegg.obj',
+        name: 'Koenigsegg',
+        basePrice: 2500000,
+        materialMapping: 'koenigsegg'
+    },
+    testarossa: {
+        file: 'Testarossa.obj',
+        name: 'Testarossa',
+        basePrice: 150000,
+        materialMapping: 'testarossa'
+    }
+};
+
+let currentCar = 'mustang';
+
+function loadCar(carId) {
+    const config = carConfigs[carId];
+    if (!config) return;
+    
+    currentCar = carId;
+    carSubtitle.textContent = config.name;
+    
+    // Mostrar loading
+    loadingScreen.classList.remove('hidden');
+    controlPanel.classList.remove('visible');
+    infoBar.classList.remove('visible');
+    loadingProgress.textContent = '0%';
+    
+    // Eliminar modelo anterior
+    if (currentCarModel) {
+        carGroup.remove(currentCarModel);
+        currentCarModel = null;
+    }
+    carMeshes = [];
+    bodyMeshes = [];
+    
+    // Cargar nuevo modelo
+    fetch(config.file)
+        .then(response => response.text())
+        .then(text => {
+            const object = parseOBJ(text);
+            processModel(object, config);
+        })
+        .catch(error => {
+            console.error('Error cargando el modelo:', error);
+            loadingProgress.textContent = 'Error: ' + error.message;
+        });
+}
+
+// Cargar el coche inicial
+loadCar('koenigsegg');
+
+function parseOBJ(text) {
+    const lines = text.split('\n');
+    const vertices = [];
+    const uvs = [];
+    const normals = [];
+    
+    // Grupos por material
+    const materialGroups = {};
+    let currentMaterial = 'default';
+    
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.length === 0 || line.startsWith('#')) continue;
+        
+        const parts = line.split(/\s+/);
+        const key = parts[0];
+        
+        if (key === 'v') {
+            vertices.push(parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3]));
+        } else if (key === 'vt') {
+            uvs.push(parseFloat(parts[1]), parseFloat(parts[2]));
+        } else if (key === 'vn') {
+            normals.push(parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3]));
+        } else if (key === 'usemtl') {
+            currentMaterial = parts.slice(1).join(' ');
+            if (!materialGroups[currentMaterial]) {
+                materialGroups[currentMaterial] = { positions: [], normals: [], uvs: [] };
+            }
+        } else if (key === 'f') {
+            if (!materialGroups[currentMaterial]) {
+                materialGroups[currentMaterial] = { positions: [], normals: [], uvs: [] };
+            }
+            
+            const group = materialGroups[currentMaterial];
+            const face = parts.slice(1);
+            
+            // Triangular la cara
+            for (let j = 1; j < face.length - 1; j++) {
+                const tri = [face[0], face[j], face[j + 1]];
+                
+                for (let k = 0; k < 3; k++) {
+                    const comps = tri[k].split('/');
+                    const vIdx = parseInt(comps[0]) - 1;
+                    const vtIdx = comps[1] ? parseInt(comps[1]) - 1 : -1;
+                    const vnIdx = comps[2] ? parseInt(comps[2]) - 1 : -1;
+                    
+                    group.positions.push(vertices[vIdx * 3], vertices[vIdx * 3 + 1], vertices[vIdx * 3 + 2]);
+                    
+                    if (vtIdx >= 0) {
+                        group.uvs.push(uvs[vtIdx * 2], uvs[vtIdx * 2 + 1]);
+                    } else {
+                        group.uvs.push(0, 0);
+                    }
+                    
+                    if (vnIdx >= 0) {
+                        group.normals.push(normals[vnIdx * 3], normals[vnIdx * 3 + 1], normals[vnIdx * 3 + 2]);
+                    } else {
+                        group.normals.push(0, 1, 0);
+                    }
+                }
+            }
+        }
+    }
+    
+    // Crear grupo Three.js con meshes por material
+    const group = new THREE.Group();
+    
+    for (const [matName, data] of Object.entries(materialGroups)) {
+        if (data.positions.length === 0) continue;
+        
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
+        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(data.normals, 3));
+        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
+        
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
+        mesh.name = matName;
+        mesh.userData.materialName = matName;
+        group.add(mesh);
+    }
+    
+    return group;
+}
+
+function processModel(object, config) {
+    // Filtrar solo las partes del coche (excluir luces de estudio y fondo)
+    const carParts = [];
+    const excludePatterns = ['Studio_Lights', 'sun', 'back_drop'];
+    
+    // Para Koenigsegg y Testarossa, excluir partes del escenario
+    const koenigseggExclude = [];
+    const testarossaExclude = ['Material.005'];  // Solo el cilindro grande
+    
+    object.traverse(function(child) {
+        if (child.isMesh) {
+            const matName = child.userData.materialName || '';
+            const shouldExclude = excludePatterns.some(pattern => matName.includes(pattern));
+            const koenigseggExcludeMatch = config.materialMapping === 'koenigsegg' && 
+                                           koenigseggExclude.some(pattern => matName.includes(pattern));
+            const testarossaExcludeMatch = config.materialMapping === 'testarossa' && 
+                                           testarossaExclude.some(pattern => matName === pattern);
+            
+            if (!shouldExclude && !koenigseggExcludeMatch && !testarossaExcludeMatch) {
+                carParts.push(child);
+            }
+        }
+    });
+    
+    // Crear un nuevo grupo solo con las partes del coche
+    const carOnly = new THREE.Group();
+    carParts.forEach(part => carOnly.add(part));
+    
+    // Centrar y escalar el modelo
+    const box = new THREE.Box3().setFromObject(carOnly);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+
+    // Centrar en X y Z, dejar Y en el suelo
+    carOnly.position.x = -center.x;
+    carOnly.position.z = -center.z;
+    carOnly.position.y = -box.min.y;
+
+    // Escalar para que quepa bien en la escena
+    const maxDim = Math.max(size.x, size.z);
+    let scale = 10 / maxDim;
+    
+    // Ajustes específicos por coche
+    if (config.materialMapping === 'koenigsegg') {
+        scale = 8 / maxDim;
+    } else if (config.materialMapping === 'testarossa') {
+        scale = 8 / maxDim;
+    }
+    
+    carOnly.scale.setScalar(scale);
+
+    // Ajustar posición para centrar en la plataforma
+    carOnly.position.y += 0.06; // Sobre la plataforma
+    
+    // Recalcular el centro después de escalar
+    const scaledBox = new THREE.Box3().setFromObject(carOnly);
+    const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+    carOnly.position.x -= scaledCenter.x;
+    carOnly.position.z -= scaledCenter.z;
+    
+    // Ajustes específicos DESPUÉS del centrado automático
+    if (config.materialMapping === 'koenigsegg') {
+        carOnly.position.x += 1.75;
+        carOnly.position.z -= 0;
+    }
+
+    // Asignar materiales según el tipo de coche
+    carOnly.traverse(function(child) {
+        if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+
+            const matName = child.userData.materialName || '';
+            
+            if (config.materialMapping === 'mustang') {
+                // Mustang: materiales específicos
+                if (matName.includes('Glass') || matName.includes('Windows')) {
+                    child.material = glassMat;
+                } else if (matName.includes('Mirror')) {
+                    child.material = mirrorMat;
+                } else if (matName.includes('Gloss_Red') || matName.includes('Gloss_Black') || matName.includes('White_Light')) {
+                    child.material = bodyMaterials[currentFinish];
+                    bodyMeshes.push(child);
+                } else if (matName.includes('Matte_Black')) {
+                    child.material = tireMat;
+                } else {
+                    child.material = interiorMat;
+                }
+            } else if (config.materialMapping === 'gls') {
+                // GLS: materiales diferentes
+                if (matName.includes('Interior')) {
+                    child.material = interiorMat;
+                } else if (matName.includes('UnderCarriage')) {
+                    child.material = undercarriageMat;
+                } else if (matName.includes('Color_M02')) {
+                    child.material = colorM02Mat;
+                } else {
+                    child.material = bodyMaterials[currentFinish];
+                    bodyMeshes.push(child);
+                }
+            } else if (config.materialMapping === 'koenigsegg') {
+                // Koenigsegg: fibra de carbono y cristales
+                if (matName.includes('Window_Glass')) {
+                    child.material = glassMat;
+                } else if (matName.includes('Rear_Lights')) {
+                    child.material = lightMat;
+                } else if (matName.includes('Carbon')) {
+                    child.material = carbonMat;
+                } else {
+                    // Car_Texture -> carrocería
+                    child.material = bodyMaterials[currentFinish];
+                    bodyMeshes.push(child);
+                }
+            } else if (config.materialMapping === 'testarossa') {
+                // Testarossa: materiales específicos
+                if (matName.includes('Glass')) {
+                    child.material = glassMat;
+                } else if (matName.includes('Interior')) {
+                    child.material = interiorMat;
+                } else if (matName.includes('Black') || matName.includes('Wipers')) {
+                    child.material = tireMat;
+                } else if (matName.includes('wheel')) {
+                    child.material = mirrorMat;
+                } else if (matName.includes('Body')) {
+                    // Body -> carrocería
+                    child.material = bodyMaterials[currentFinish];
+                    bodyMeshes.push(child);
+                } else {
+                    // Otros materiales -> interior por defecto
+                    child.material = interiorMat;
+                }
+            }
+
+            carMeshes.push(child);
+        }
+    });
+
+    carGroup.add(carOnly);
+    currentCarModel = carOnly;
+
+    // Centrar el grupo del coche en la escena
+    carGroup.position.set(0, 0, 0);
+
+    // Actualizar stats y precio
+    const statsEl = document.getElementById('stats');
+    statsEl.innerHTML = `
+        Dimensiones: ${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)}<br>
+        Escala: ${scale.toFixed(2)}x
+    `;
+    
+    // Actualizar precio base
+    updatePrice();
+
+    // Ocultar loading y mostrar UI
+    loadingScreen.classList.add('hidden');
+    controlPanel.classList.add('visible');
+    infoBar.classList.add('visible');
+}
+
+// ──────────────────────────────────────
+// CONTROLES DE CÁMARA (OrbitControls manual)
+// ──────────────────────────────────────
+let isDragging = false;
+let isRightDragging = false;
+let previousMouse = { x: 0, y: 0 };
+let cameraAngle = { theta: 0.8, phi: 1.1 };
+let cameraDistance = 12;
+let cameraTarget = new THREE.Vector3(0, 1, 0);
+let panOffset = new THREE.Vector3(0, 0, 0);
+
+function updateCamera() {
+    camera.position.x = cameraDistance * Math.sin(cameraAngle.phi) * Math.cos(cameraAngle.theta) + cameraTarget.x + panOffset.x;
+    camera.position.y = cameraDistance * Math.cos(cameraAngle.phi) + cameraTarget.y + panOffset.y;
+    camera.position.z = cameraDistance * Math.sin(cameraAngle.phi) * Math.sin(cameraAngle.theta) + cameraTarget.z + panOffset.z;
+    camera.lookAt(cameraTarget.x + panOffset.x, cameraTarget.y + panOffset.y, cameraTarget.z + panOffset.z);
+}
+
+renderer.domElement.addEventListener('mousedown', (e) => {
+    if (e.button === 0) isDragging = true;
+    if (e.button === 2) isRightDragging = true;
+    previousMouse = { x: e.clientX, y: e.clientY };
+});
+
+renderer.domElement.addEventListener('mousemove', (e) => {
+    const dx = e.clientX - previousMouse.x;
+    const dy = e.clientY - previousMouse.y;
+
+    if (isDragging) {
+        cameraAngle.theta += dx * 0.005;
+        cameraAngle.phi = Math.max(0.3, Math.min(Math.PI - 0.3, cameraAngle.phi - dy * 0.005));
+    }
+
+    if (isRightDragging) {
+        const right = new THREE.Vector3();
+        const up = new THREE.Vector3(0, 1, 0);
+        camera.getWorldDirection(right);
+        right.cross(up).normalize();
+        panOffset.add(right.multiplyScalar(-dx * 0.005));
+        panOffset.y += dy * 0.005;
+    }
+
+    previousMouse = { x: e.clientX, y: e.clientY };
+});
+
+renderer.domElement.addEventListener('mouseup', () => {
+    isDragging = false;
+    isRightDragging = false;
+});
+
+renderer.domElement.addEventListener('wheel', (e) => {
+    cameraDistance = Math.max(5, Math.min(30, cameraDistance + e.deltaY * 0.01));
+});
+
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Touch support
+let touchStartDist = 0;
+renderer.domElement.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+        isDragging = true;
+        previousMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    } else if (e.touches.length === 2) {
+        isDragging = false;
+        touchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+        );
+    }
+});
+
+renderer.domElement.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 1 && isDragging) {
+        const dx = e.touches[0].clientX - previousMouse.x;
+        const dy = e.touches[0].clientY - previousMouse.y;
+        cameraAngle.theta += dx * 0.005;
+        cameraAngle.phi = Math.max(0.3, Math.min(Math.PI - 0.3, cameraAngle.phi - dy * 0.005));
+        previousMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    } else if (e.touches.length === 2) {
+        const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+        );
+        cameraDistance = Math.max(5, Math.min(30, cameraDistance - (dist - touchStartDist) * 0.01));
+        touchStartDist = dist;
+    }
+}, { passive: false });
+
+renderer.domElement.addEventListener('touchend', () => { isDragging = false; });
+
+// ──────────────────────────────────────
+// COLORES RGB
+// ──────────────────────────────────────
+const colorPreview = document.getElementById('color-preview');
+const rSlider = document.getElementById('r-slider');
+const gSlider = document.getElementById('g-slider');
+const bSlider = document.getElementById('b-slider');
+const rVal = document.getElementById('r-val');
+const gVal = document.getElementById('g-val');
+const bVal = document.getElementById('b-val');
+const hexInput = document.getElementById('hex-input');
+
+let currentR = 232, currentG = 232, currentB = 232;
+
+function updateColorFromRGB() {
+    currentColor.setRGB(currentR / 255, currentG / 255, currentB / 255);
+    const hex = '#' + ((1 << 24) + (currentR << 16) + (currentG << 8) + currentB).toString(16).slice(1);
+    colorPreview.style.background = hex;
+    hexInput.value = hex;
+    updateBodyColor();
+}
+
+function updateRGBFromHex(hex) {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    if (result) {
+        currentR = parseInt(result[1], 16);
+        currentG = parseInt(result[2], 16);
+        currentB = parseInt(result[3], 16);
+        rSlider.value = currentR;
+        gSlider.value = currentG;
+        bSlider.value = currentB;
+        rVal.textContent = currentR;
+        gVal.textContent = currentG;
+        bVal.textContent = currentB;
+        updateColorFromRGB();
+    }
+}
+
+[rSlider, gSlider, bSlider].forEach(slider => {
+    slider.addEventListener('input', () => {
+        currentR = parseInt(rSlider.value);
+        currentG = parseInt(gSlider.value);
+        currentB = parseInt(bSlider.value);
+        rVal.textContent = currentR;
+        gVal.textContent = currentG;
+        bVal.textContent = currentB;
+        updateColorFromRGB();
+    });
+});
+
+hexInput.addEventListener('input', () => {
+    const hex = hexInput.value;
+    if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+        updateRGBFromHex(hex);
+    }
+});
+
+function updateBodyColor() {
+    // Actualizar todos los materiales de carrocería
+    Object.values(bodyMaterials).forEach(m => m.color.copy(currentColor));
+}
+
+// ──────────────────────────────────────
+// ACABADO
+// ──────────────────────────────────────
+document.querySelectorAll('[data-finish]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-finish]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFinish = btn.dataset.finish;
+
+        // Cambiar material solo de los meshes del cuerpo (carrocería)
+        bodyMeshes.forEach(mesh => {
+            mesh.material = bodyMaterials[currentFinish];
+        });
+
+        updatePrice();
+    });
+});
+
+// ──────────────────────────────────────
+// SLIDERS
+// ──────────────────────────────────────
+const lightSlider = document.getElementById('light-slider');
+const lightVal = document.getElementById('light-val');
+lightSlider.addEventListener('input', () => {
+    const v = parseFloat(lightSlider.value);
+    lightVal.textContent = v.toFixed(1);
+    mainLight.intensity = v * 1.5;
+});
+
+const sunSlider = document.getElementById('sun-slider');
+const sunVal = document.getElementById('sun-val');
+sunSlider.addEventListener('input', () => {
+    const deg = parseInt(sunSlider.value);
+    sunVal.textContent = deg + '°';
+    const rad = deg * Math.PI / 180;
+    mainLight.position.x = Math.cos(rad) * 10;
+    mainLight.position.z = Math.sin(rad) * 10;
+});
+
+// ──────────────────────────────────────
+// AUTO-ROTACIÓN
+// ──────────────────────────────────────
+let autoRotate = true;
+const toggleBtn = document.getElementById('toggle-rotate');
+toggleBtn.addEventListener('click', () => {
+    autoRotate = !autoRotate;
+    toggleBtn.textContent = '🔄 Auto-rotación: ' + (autoRotate ? 'ON' : 'OFF');
+    toggleBtn.classList.toggle('active', autoRotate);
+});
+
+// ──────────────────────────────────────
+// PRECIO
+// ──────────────────────────────────────
+const finishPrices = { glossy: 0, matte: 3500, metallic: 2500 };
+
+function updatePrice() {
+    const config = carConfigs[currentCar];
+    const basePrice = config ? config.basePrice : 45000;
+    const total = basePrice + finishPrices[currentFinish];
+    document.getElementById('price-display').textContent = '$' + total.toLocaleString();
+}
+
+// ──────────────────────────────────────
+// SELECTOR DE COCHE
+// ──────────────────────────────────────
+document.querySelectorAll('[data-car]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-car]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadCar(btn.dataset.car);
+    });
+});
+
+// ──────────────────────────────────────
+// ANIMACIÓN
+// ──────────────────────────────────────
+const clock = new THREE.Clock();
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    const delta = clock.getDelta();
+
+    if (autoRotate && !isDragging) {
+        carGroup.rotation.y += delta * 0.2;
+    }
+
+    updateCamera();
+    renderer.render(scene, camera);
+}
+
+animate();
+
+// ──────────────────────────────────────
+// RESIZE
+// ──────────────────────────────────────
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
